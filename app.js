@@ -72,8 +72,8 @@ function cardBoxes(spec) {
   };
   const rand = unitRandom(hashString(`${spec.src}:spread-v5`));
   const aspect = spec.w / spec.h;
-  // Photo-only cards (16:9) — slightly larger, muffa still visible between them.
-  const photoRatio = 9 / 16;
+  // Etichette 180×161 — the card keeps that proportion so the PNG is not cropped.
+  const photoRatio = SHEET_NATIVE_H / SHEET_NATIVE_W;
   const heightOf = (width) => width * aspect * photoRatio;
   const gap = 2.2;
   const golden = Math.PI * (3 - Math.sqrt(5));
@@ -522,7 +522,7 @@ const SHEET_FILES = [
 
 const SHEET_BY_KEY = {};
 for (const file of SHEET_FILES) {
-  const stem = file.replace(/\.svg$/i, "");
+  const stem = file.replace(/\.(svg|png)$/i, "");
   const named = stem.replace(/^[A-Z]+\d+_/, "").replace(/_/g, " ");
   SHEET_BY_KEY[normTitle(named)] = `etichette di ogni foto/${file}`;
 }
@@ -538,6 +538,30 @@ SHEET_BY_KEY[normTitle("Modello aziendale: dalla bag al beneficio ambientale")] 
   "etichette di ogni foto/U35_Modello_aziendale_dalla_bag_al_beneficio_ambientale.svg";
 SHEET_BY_KEY[normTitle("Modello: recupero o spostamento dello spreco?")] =
   "etichette di ogni foto/U38_Modello_recupero_o_spostamento_dello_spreco.svg";
+SHEET_BY_KEY[normTitle("Hugh's War on Waste")] =
+  "etichette di ogni foto/TV01_Hughs_War_on_Waste_and_Morrisons.png";
+SHEET_BY_KEY[normTitle("Storia di una fragola")] =
+  "etichette di ogni foto/TV02_Save_the_Food_La_storia_di_una_fragola.png";
+SHEET_BY_KEY[normTitle("Clean Your Plate")] =
+  "etichette di ogni foto/TV03_Appello_di_Xi_contro_lo_spreco.png";
+SHEET_BY_KEY[normTitle("CCTV critica i mukbang")] =
+  "etichette di ogni foto/TV04_CCTV_critica_i_mukbang_estremi.png";
+
+const KEEP_SVG = new Set([
+  "U06_Tristram_Stuart_The_Global_Food_Waste_Scandal.svg",
+  "U27_Subry_bag_tra_Milano_e_Amsterdam.svg",
+  "U29_Revisione_degli_studi_sulle_campagne_social.svg",
+]);
+
+function pngSheet(path) {
+  const file = String(path).split("/").pop();
+  if (KEEP_SVG.has(file)) return path;
+  return path.replace(/\.svg$/i, ".png");
+}
+
+for (const key of Object.keys(SHEET_BY_KEY)) {
+  SHEET_BY_KEY[key] = pngSheet(SHEET_BY_KEY[key]);
+}
 
 function sheetForTitle(title) {
   const key = normTitle(title);
@@ -596,7 +620,19 @@ const SHEET_YEARS = {
   "etichette di ogni foto/U41_Waste_Watcher_serie_italiana.svg": [2024, 2025],
   "etichette di ogni foto/U42_Dati_Too_Good_To_Go_Italia_sul_2025.svg": [2024, 2025, 2026],
   "etichette di ogni foto/U48_Avvisi_e_sanzioni_delle_piattaforme.svg": [2020],
+  "etichette di ogni foto/TV01_Hughs_War_on_Waste_and_Morrisons.png": [2015],
+  "etichette di ogni foto/TV02_Save_the_Food_La_storia_di_una_fragola.png": [2016],
+  "etichette di ogni foto/TV03_Appello_di_Xi_contro_lo_spreco.png": [2020],
+  "etichette di ogni foto/TV04_CCTV_critica_i_mukbang_estremi.png": [2020],
 };
+
+for (const key of Object.keys(SHEET_YEARS)) {
+  const next = pngSheet(key);
+  if (next !== key) {
+    SHEET_YEARS[next] = SHEET_YEARS[key];
+    delete SHEET_YEARS[key];
+  }
+}
 
 const TIME_START = 2008;
 const TIME_END = 2026;
@@ -605,15 +641,28 @@ for (const spec of SPECIMENS) {
   for (const card of spec.cards) {
     card.sheet = sheetForTitle(card.title);
     card.years = card.sheet && SHEET_YEARS[card.sheet] ? SHEET_YEARS[card.sheet].slice() : [];
+    card.sheet = freshSheet(card.sheet);
   }
 }
 
-const HOVER_SHOW_MS = 420;
-const HOVER_HIDE_MS = 480;
-// Native etichette SVG are 285×112 — keep sheet size tied to the photo card.
-const SHEET_NATIVE_W = 285;
-const SHEET_NATIVE_H = 112;
-const SHEET_ASPECT = SHEET_NATIVE_W / SHEET_NATIVE_H;
+function freshSheet(path) {
+  if (!path) return "";
+  const stem = path.split("/").pop().replace(/\.(png|svg)$/i, "");
+  const missing = new Set([
+    "U06_Tristram_Stuart_The_Global_Food_Waste_Scandal",
+    "U27_Subry_bag_tra_Milano_e_Amsterdam",
+    "U29_Revisione_degli_studi_sulle_campagne_social",
+  ]);
+  const file = missing.has(stem)
+    ? path.replace(/\.png$/i, ".svg")
+    : `etichette/${stem}.svg`;
+  return `${file}?v=spore-field21`;
+}
+
+const SHEET_VIEW_W = 300;
+const SHEET_VIEW_H = 400;
+const SHEET_NATIVE_W = 180;
+const SHEET_NATIVE_H = 161;
 
 function rememberLabelLayout(label) {
   if (label._baseLayout) return;
@@ -637,66 +686,161 @@ function restoreLabelLayout(label) {
 
 function layoutLabelSheet(label) {
   rememberLabelLayout(label);
-  // Slightly larger than the photo only — never bigger than the muffa.
   const colony = label.closest(".colony") || label.parentElement;
-  const colonyW = colony.clientWidth || 1;
-  const colonyH = colony.clientHeight || 1;
+  const colonyRect = colony.getBoundingClientRect();
   const slideRect = slide.getBoundingClientRect();
-  const cardW = label.getBoundingClientRect().width || 1;
-
-  let sheetW = cardW * 1.18;
-  sheetW = Math.min(sheetW, colonyW * 0.42, slide.clientWidth * 0.36);
-  sheetW = Math.max(sheetW, cardW);
-  const sheetH = sheetW / SHEET_ASPECT;
-  const maxH = colonyH * 0.38;
-  const finalH = Math.min(sheetH, maxH);
-  const finalW = finalH * SHEET_ASPECT;
-
-  const curLeft = parseFloat(label._baseLayout.left) || 0;
-  const curTop = parseFloat(label._baseLayout.top) || 0;
+  const card = label.getBoundingClientRect();
+  const w = SHEET_VIEW_W;
+  const h = SHEET_VIEW_H;
+  let left = card.left + card.width / 2 - w / 2;
+  let top = card.top + card.height / 2 - h / 2;
+  const pad = 12;
+  left = Math.min(slideRect.right - pad - w, Math.max(slideRect.left + pad, left));
+  top = Math.min(slideRect.bottom - pad - h, Math.max(slideRect.top + pad, top));
   label.style.aspectRatio = "auto";
-  label.style.left = `${curLeft}%`;
-  label.style.top = `${curTop}%`;
-  label.style.width = `${(finalW / colonyW) * 100}%`;
-  label.style.height = `${(finalH / colonyH) * 100}%`;
+  label.style.width = `${w}px`;
+  label.style.height = `${h}px`;
+  label.style.left = `${left - colonyRect.left}px`;
+  label.style.top = `${top - colonyRect.top}px`;
+}
 
-  const after = label.getBoundingClientRect();
-  const pad = 10;
-  let dx = 0;
-  let dy = 0;
-  if (after.right > slideRect.right - pad) dx = slideRect.right - pad - after.right;
-  if (after.left + dx < slideRect.left + pad) dx = slideRect.left + pad - after.left;
-  if (after.bottom > slideRect.bottom - pad) dy = slideRect.bottom - pad - after.bottom;
-  if (after.top + dy < slideRect.top + pad) dy = slideRect.top + pad - after.top;
-  if (dx || dy) {
-    const colonyRect = colony.getBoundingClientRect();
-    label.style.left = `${((after.left + dx - colonyRect.left) / colonyW) * 100}%`;
-    label.style.top = `${((after.top + dy - colonyRect.top) / colonyH) * 100}%`;
+function lineIsMatte(samples) {
+  if (!samples.length) return false;
+  // A white header can sit above a side bar. Ignore near-white pixels, then
+  // accept the line when the rest is one gray or dark tone.
+  const body = samples.filter((sample) => sample.l <= 248);
+  if (body.length < samples.length * 0.45) return false;
+  const gray = body.filter((sample) => sample.c <= 18);
+  if (gray.length < body.length * 0.88) return false;
+  const levels = gray.map((sample) => sample.l).sort((a, b) => a - b);
+  const mid = levels[Math.floor(levels.length / 2)];
+  if (mid > 246) return false;
+  const near = levels.filter((level) => Math.abs(level - mid) <= 10).length;
+  return near >= levels.length * 0.9;
+}
+
+// Trim uniform gray or dark letterbox bars. Near-white header pixels are ignored
+// so a side bar under a white post header still counts. Never eat more than 35%
+// of either side, and leave genuinely dark pictures untouched.
+function cropLetterbox(img) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (w < 8 || h < 8) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  let pixels;
+  try {
+    pixels = ctx.getImageData(0, 0, w, h).data;
+  } catch (err) {
+    return null;
   }
+  const sampleCount = 48;
+  function lineSamples(horizontal, index) {
+    const samples = [];
+    const limit = horizontal ? w : h;
+    const step = Math.max(1, Math.floor(limit / sampleCount));
+    for (let i = 0; i < limit; i += step) {
+      const x = horizontal ? i : index;
+      const y = horizontal ? index : i;
+      const p = (y * w + x) * 4;
+      const r = pixels[p];
+      const g = pixels[p + 1];
+      const b = pixels[p + 2];
+      samples.push({
+        l: (r + g + b) / 3,
+        c: Math.max(r, g, b) - Math.min(r, g, b),
+      });
+    }
+    return samples;
+  }
+  const maxX = Math.floor(w * 0.35);
+  const maxY = Math.floor(h * 0.35);
+  let left = 0;
+  let right = 0;
+  let top = 0;
+  let bottom = 0;
+  while (left + right < maxX && left < w - 2) {
+    if (!lineIsMatte(lineSamples(false, left))) break;
+    left += 1;
+  }
+  while (left + right < maxX && right < w - left - 2) {
+    if (!lineIsMatte(lineSamples(false, w - 1 - right))) break;
+    right += 1;
+  }
+  while (top + bottom < maxY && top < h - 2) {
+    if (!lineIsMatte(lineSamples(true, top))) break;
+    top += 1;
+  }
+  while (top + bottom < maxY && bottom < h - top - 2) {
+    if (!lineIsMatte(lineSamples(true, h - 1 - bottom))) break;
+    bottom += 1;
+  }
+  if (left + right < 2 && top + bottom < 2) return null;
+  const cw = w - left - right;
+  const ch = h - top - bottom;
+  if (cw < 8 || ch < 8) return null;
+  const midX = left + Math.floor(cw / 2);
+  const midY = top + Math.floor(ch / 2);
+  if (lineIsMatte(lineSamples(true, midY)) && lineIsMatte(lineSamples(false, midX))) return null;
+  const out = document.createElement("canvas");
+  out.width = cw;
+  out.height = ch;
+  out.getContext("2d").drawImage(img, left, top, cw, ch, 0, 0, cw, ch);
+  return out.toDataURL("image/png");
+}
+
+function loadCasePhoto(img) {
+  if (!img || img.getAttribute("src") || img.dataset.loading) return;
+  const url = img.dataset.src;
+  if (!url) return;
+  img.dataset.loading = "1";
+  const probe = new Image();
+  probe.decoding = "async";
+  probe.onload = () => {
+    let next = url;
+    try {
+      const cropped = cropLetterbox(probe);
+      if (cropped) next = cropped;
+    } catch (err) {
+      next = url;
+    }
+    img.src = next;
+    delete img.dataset.loading;
+  };
+  probe.onerror = () => {
+    img.src = url;
+    delete img.dataset.loading;
+  };
+  probe.src = url;
 }
 
 function ensureMedia(el) {
   // img.src is always an absolute URL — check the attribute, not the property.
   if (!el || !el.dataset.src || el.getAttribute("src")) return;
+  // The etichetta is loaded only inside showLabelSheet, on hover.
+  if (el.classList.contains("label-sheet-img")) return;
+  if (el.classList.contains("label-photo")) {
+    loadCasePhoto(el);
+    return;
+  }
   el.src = el.dataset.src;
 }
 
 function ensureLabelMedia(label) {
   ensureMedia(label.querySelector(".label-photo"));
-  ensureMedia(label.querySelector(".label-sheet-img"));
 }
 
 function showLabelSheet(label) {
   if (label.classList.contains("is-sheet")) return;
   const sheetImg = label.querySelector(".label-sheet-img");
-  // Only real SVG etichette — no fallback table.
-  if (!sheetImg) return;
-  ensureLabelMedia(label);
+  // Only real SVG etichette — no fallback table, and not before hover.
+  if (!sheetImg || !sheetImg.dataset.src) return;
+  if (!sheetImg.getAttribute("src")) sheetImg.src = sheetImg.dataset.src;
   layoutLabelSheet(label);
   label.classList.add("is-sheet");
-  if (sheetImg.dataset.src && !sheetImg.getAttribute("src")) {
-    sheetImg.src = sheetImg.dataset.src;
-  }
 }
 
 function clearLabelSheet(label) {
@@ -713,6 +857,9 @@ function clearLabelSheet(label) {
   }
 }
 
+const HOVER_SHOW_MS = 420;
+const HOVER_HIDE_MS = 480;
+
 function bindLabelHover(label) {
   label.addEventListener("pointerdown", (event) => {
     if (!label.classList.contains("is-hot")) return;
@@ -720,7 +867,6 @@ function bindLabelHover(label) {
   });
   label.addEventListener("pointerenter", () => {
     if (!label.classList.contains("is-hot")) return;
-    ensureLabelMedia(label);
     if (label._hideTimer) {
       clearTimeout(label._hideTimer);
       label._hideTimer = 0;
@@ -748,7 +894,7 @@ function bindLabelHover(label) {
 const VIEW_FILL = 0.98;
 const LOW_POWER = 4;
 const HIGH_POWER = 14;
-const LABEL_POWER = 8;
+const LABEL_POWER = 6.2;
 const CHANNEL_FADE_START = LABEL_POWER - 0.9;
 const CHANNEL_FADE_END = LABEL_POWER - 0.15;
 
@@ -823,6 +969,7 @@ const colonies = SPECIMENS.map((spec, index) => {
   channel.textContent = CHANNEL_NAMES[index] || "";
   channel.setAttribute("aria-hidden", "true");
   el.appendChild(channel);
+  el.style.opacity = "0";
   // Labels stay upright on the colony — never rotate with the muffa art.
   const boxes = cardBoxes(spec);
   spec.cards.forEach((card, cardIndex) => {
@@ -1071,6 +1218,10 @@ function zoomAt(clientX, clientY, next) {
   atFit = false;
   apply();
   hideHint();
+  if (document.body.classList.contains("is-live")) {
+    userWantsSpread = true;
+    introPlaying = false;
+  }
 }
 
 function zoomBy(factor) {
@@ -1106,6 +1257,7 @@ function fit() {
   panY = (vh - bounds.h * zoom) / 2 - bounds.y * zoom;
   atFit = true;
   apply();
+  if (document.body.classList.contains("is-live")) userWantsSpread = true;
 }
 
 let hintHidden = false;
@@ -1330,25 +1482,25 @@ function random(seed) {
 
 const rand = random(20261122);
 const CYAN = [
-  [0, 168, 176],
-  [12, 196, 186],
-  [64, 176, 158],
-  [8, 124, 122],
-  [96, 186, 168],
+  [42, 158, 198],
+  [28, 132, 178],
+  [68, 178, 206],
+  [18, 110, 158],
+  [92, 190, 214],
 ];
 const YELLOW = [
-  [176, 188, 34],
-  [146, 160, 26],
-  [108, 128, 22],
-  [198, 206, 68],
-  [86, 108, 26],
+  [214, 186, 42],
+  [196, 164, 28],
+  [230, 206, 74],
+  [168, 140, 22],
+  [236, 214, 98],
 ];
 const OLIVE = [
-  [54, 92, 30],
-  [32, 68, 24],
-  [92, 120, 38],
-  [20, 48, 20],
-  [124, 146, 48],
+  [36, 150, 98],
+  [22, 122, 78],
+  [58, 170, 114],
+  [16, 96, 64],
+  [82, 178, 126],
 ];
 
 function pick(list) {
@@ -1392,11 +1544,11 @@ function bakeSpore(size, family) {
   const ctx = canvas.getContext("2d", { alpha: true });
   const cx = size / 2;
   const cy = size / 2;
-  const reach = size * 0.36;
+  const reach = size * 0.38;
   const body = family === 0 ? CYAN : family === 1 ? YELLOW : OLIVE;
-  const lobes = 5 + Math.floor(rand() * 4);
+  const lobes = 12;
   const lobe = [];
-  for (let i = 0; i < lobes; i += 1) lobe.push(0.78 + rand() * 0.34);
+  for (let i = 0; i < lobes; i += 1) lobe.push(0.94 + rand() * 0.08);
 
   const edge = (angle) => {
     const t = ((angle / (Math.PI * 2)) * lobes) % lobes;
@@ -1410,24 +1562,20 @@ function bakeSpore(size, family) {
     ctx.fillRect(x | 0, y | 0, s, s);
   };
 
-  const bodyCount = Math.round(reach * reach * 1.6);
+  const bodyCount = Math.round(reach * reach * 3.6);
   for (let i = 0; i < bodyCount; i += 1) {
     const angle = rand() * Math.PI * 2;
     const dist = Math.sqrt(rand()) * reach * edge(angle);
-    const shade = dist > reach * 0.72 ? pick(RIM) : pick(body);
-    dot(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist, shade, 1);
+    const ink = dist > reach * 0.82 ? pick(body).map((channel) => Math.round(channel * 0.58)) : pick(body);
+    dot(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist, ink, dist > reach * 0.7 ? 1 : 2);
   }
 
-  const fuzzCount = Math.round(reach * 7);
+  const fuzzCount = Math.round(reach * 3.2);
   for (let i = 0; i < fuzzCount; i += 1) {
     const angle = rand() * Math.PI * 2;
-    const dist = reach * edge(angle) * (0.86 + rand() * 0.28);
-    dot(
-      cx + Math.cos(angle) * dist,
-      cy + Math.sin(angle) * dist,
-      rand() > 0.45 ? pick(FUZZ) : pick(RIM),
-      rand() > 0.8 ? 2 : 1
-    );
+    const dist = reach * edge(angle) * (0.94 + rand() * 0.1);
+    const ink = rand() > 0.35 ? pick(body).map((channel) => Math.round(channel * 0.72)) : pick(FUZZ);
+    dot(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist, ink, 1);
   }
 
   if (size > 56 && rand() > 0.3) {
@@ -1466,67 +1614,294 @@ function pickSporeSprite(radius, family) {
   return best.canvas;
 }
 
-const field = {
-  x: bounds.x - bounds.w * 0.28,
-  y: bounds.y - bounds.h * 0.28,
-  w: bounds.w * 1.56,
-  h: bounds.h * 1.56,
-};
-const cover = {
-  x: bounds.x + bounds.w / 2 - span * 1.15,
-  y: bounds.y + bounds.h / 2 - span * 1.15,
-  w: span * 2.3,
-  h: span * 2.3,
-};
 const patches = [];
-for (let n = 0; n < 1600; n += 1) {
-  const roll = rand();
-  // Slightly smaller spores — keep the field dense, just a touch lighter.
-  const baseR = roll < 0.58 ? 19 + rand() * 23 : roll < 0.88 ? 42 + rand() * 32 : 74 + rand() * 38;
-  const radius = baseR * sporeWorld;
-  const family = rand() < 0.42 ? 0 : rand() < 0.72 ? 1 : 2;
-  const pickBox = rand();
-  const box = pickBox < 0.7 ? cover : pickBox < 0.9 ? field : glass;
-  const x = box.x + rand() * box.w;
-  const y = box.y + rand() * box.h;
-  patches.push({
+
+function pushPatch(x, y, radius, family) {
+  const patch = {
     x,
     y,
     ox: x,
     oy: y,
-    vx: (rand() - 0.5) * 8,
-    vy: (rand() - 0.5) * 8,
-    sway: 8 + rand() * 16,
-    freq: 0.14 + rand() * 0.22,
-    phase: rand() * Math.PI * 2,
     radius,
-    aspect: 0.84 + rand() * 0.3,
+    aspect: 1,
     sprite: pickSporeSprite(radius, family),
-  });
+    family,
+    chart: false,
+  };
+  patches.push(patch);
+  return patch;
 }
 
-// Push spores off muffe bodies only — skip pairwise O(n²) separation (was multi-minute).
-for (let pass = 0; pass < 3; pass += 1) {
-  for (const patch of patches) {
-    const reach = patch.radius * 0.72;
-    for (const colony of colonies) {
-      const dx = patch.ox - colony.homeX;
-      const dy = patch.oy - colony.homeY;
-      const rx = colony.spec.w * 0.4 + reach;
-      const ry = colony.spec.h * 0.4 + reach;
-      const nx = dx / rx;
-      const ny = dy / ry;
-      const n = Math.hypot(nx, ny);
-      if (n >= 1 || n < 0.0001) continue;
-      patch.ox = colony.homeX + dx / n;
-      patch.oy = colony.homeY + dy / n;
+function insideMould(x, y, pad = 0.5) {
+  for (const colony of colonies) {
+    const nx = (x - colony.homeX) / (colony.hw * pad);
+    const ny = (y - colony.homeY) / (colony.hh * pad);
+    if (nx * nx + ny * ny < 1) return colony;
+  }
+  return null;
+}
+
+const gatherX = bounds.x + bounds.w / 2;
+const gatherY = bounds.y + bounds.h / 2;
+const SVG_W = 1902;
+const SVG_H = 1587;
+const GROUPS = {
+  cina: { x: 1000, y: 740 },
+  india: { x: 340, y: 1260 },
+  usa: { x: 300, y: 430 },
+  uk: { x: 1480, y: 220 },
+  // Compact pile the arrow points at, right of the main mass.
+  italia: { x: 1720, y: 960 },
+  // Loose dots under the main mass. Same country, own center so they ring tightly.
+  italiaBassa: { x: 1130, y: 1360 },
+  // Scatter between the UK cluster and the Italia pile.
+  giappone: { x: 1680, y: 730 },
+};
+
+function chartGatherScale() {
+  const visibleW = bounds.w / (VIEW_FILL * 1.55);
+  const visibleH = bounds.h / (VIEW_FILL * 1.55);
+  return Math.min((visibleW * 0.9) / SVG_W, (visibleH * 0.9) / SVG_H);
+}
+
+function fromSvg(x, y, scale) {
+  return [gatherX + (x - SVG_W / 2) * scale, gatherY + (y - SVG_H / 2) * scale];
+}
+
+function groupOf(x, y) {
+  // Scatter between UK and the compact Italia pile.
+  if (x >= 1500 && y >= 450 && y < 860) return "giappone";
+  // Compact pile just right of the main mass.
+  if (x >= 1450 && y >= 640 && y <= 1160) return "italia";
+  // Loose scatter under the main mass, the other Italia.
+  if (x > 800 && x < 1450 && y >= 1160) return "italiaBassa";
+  if (x > 1180 && y < 430) return "uk";
+  if (x < 720 && y < 820) return "usa";
+  if (x < 780 && y >= 900) return "india";
+  return "cina";
+}
+
+function mouldByRole() {
+  const cx = colonies.reduce((sum, colony) => sum + colony.homeX, 0) / colonies.length;
+  const cy = colonies.reduce((sum, colony) => sum + colony.homeY, 0) / colonies.length;
+  const items = colonies.map((colony) => ({
+    colony,
+    dx: colony.homeX - cx,
+    dy: colony.homeY - cy,
+    d: Math.hypot(colony.homeX - cx, colony.homeY - cy),
+  }));
+  items.sort((a, b) => a.d - b.d);
+  const used = new Set();
+  const take = (score) => {
+    let best = null;
+    let bestScore = Infinity;
+    for (const item of items) {
+      if (used.has(item)) continue;
+      const value = score(item);
+      if (value < bestScore) {
+        bestScore = value;
+        best = item;
+      }
     }
+    if (best) used.add(best);
+    return best ? best.colony : items[0].colony;
+  };
+  used.add(items[0]);
+  const italia = take((item) => -item.dy);
+  return {
+    cina: items[0].colony,
+    usa: take((item) => item.dx * 1.15 + item.dy),
+    india: take((item) => item.dx - item.dy),
+    giappone: take((item) => -item.dx),
+    uk: take((item) => item.dy),
+    italia,
+    italiaBassa: italia,
+  };
+}
+
+const gatherScale = chartGatherScale();
+const chartCircles = (typeof SPORE_CHART !== "undefined" && SPORE_CHART.circles) || [];
+const mouldRoles = mouldByRole();
+const COUNTRY_LABELS = [
+  { name: "Cina", role: "cina" },
+  { name: "USA", role: "usa" },
+  { name: "UK", role: "uk" },
+  { name: "Giappone", role: "giappone" },
+  { name: "India", role: "india" },
+  { name: "Italia", role: "italiaBassa" },
+];
+
+const roleCenter = {};
+for (const role of Object.keys(GROUPS)) {
+  const list = chartCircles.filter((circle) => groupOf(circle.x, circle.y) === role);
+  if (!list.length) {
+    roleCenter[role] = { x: GROUPS[role].x, y: GROUPS[role].y, span: 1 };
+    continue;
+  }
+  let sx = 0;
+  let sy = 0;
+  for (const circle of list) {
+    sx += circle.x;
+    sy += circle.y;
+  }
+  const cx = sx / list.length;
+  const cy = sy / list.length;
+  let span = 1;
+  for (const circle of list) span = Math.max(span, Math.hypot(circle.x - cx, circle.y - cy));
+  roleCenter[role] = { x: cx, y: cy, span };
+}
+
+const chartCx = chartCircles.reduce((sum, circle) => sum + circle.x, 0) / Math.max(1, chartCircles.length);
+const chartCy = chartCircles.reduce((sum, circle) => sum + circle.y, 0) / Math.max(1, chartCircles.length);
+const rolesOnMould = new Map();
+for (const role of Object.keys(GROUPS)) {
+  const mould = mouldRoles[role];
+  if (!mould) continue;
+  const list = rolesOnMould.get(mould) || [];
+  list.push(role);
+  rolesOnMould.set(mould, list);
+}
+
+for (const circle of chartCircles) {
+  const role = groupOf(circle.x, circle.y);
+  const center = roleCenter[role];
+  const mould = mouldRoles[role];
+  const dx = circle.x - center.x;
+  const dy = circle.y - center.y;
+  const mouldR = Math.min(mould.hw, mould.hh);
+  const span = Math.max(center.span, 1);
+  const shared = (rolesOnMould.get(mould) || []).length > 1;
+  let ox;
+  let oy;
+  if (shared) {
+    // Two groups, one mould: each stays a compact cluster on its own side.
+    const dirx = center.x - chartCx;
+    const diry = center.y - chartCy;
+    const len = Math.hypot(dirx, diry) || 1;
+    const fit = (mouldR * 0.62) / span;
+    ox = mould.homeX + (dirx / len) * mouldR * 1.05 + dx * fit;
+    oy = mould.homeY + (diry / len) * mouldR * 1.05 + dy * fit;
+  } else {
+    // Same arrangement as the chart, scaled so the group wraps that mould.
+    const fit = (mouldR * 1.28) / span;
+    ox = mould.homeX + dx * fit;
+    oy = mould.homeY + dy * fit;
+  }
+  const [gx, gy] = fromSvg(circle.x, circle.y, gatherScale);
+  const patch = pushPatch(ox, oy, Math.max(1.5, circle.r * gatherScale), circle.f);
+  patch.chart = true;
+  patch.svgX = circle.x;
+  patch.svgY = circle.y;
+  patch.svgR = circle.r;
+  patch.cx0 = gx;
+  patch.cy0 = gy;
+}
+
+const chartPatches = patches.filter((patch) => patch.chart);
+if (chartPatches.length) {
+for (let n = 0; n < 2200; n += 1) {
+  const family = rand() < 0.34 ? 0 : rand() < 0.67 ? 2 : 1;
+  const radius = (0.55 + rand() * 1.15) * sporeWorld;
+  const host = chartPatches[(rand() * chartPatches.length) | 0];
+  const ang = rand() * Math.PI * 2;
+  const packed = host.svgR * gatherScale * (0.9 + rand() * 1.35);
+  const spread = host.radius * (1.2 + rand() * 1.85);
+  const patch = pushPatch(host.ox, host.oy, radius, family);
+  patch.cx0 = host.cx0 + Math.cos(ang) * packed;
+  patch.cy0 = host.cy0 + Math.sin(ang) * packed;
+  patch.ox = host.ox + Math.cos(ang) * spread;
+  patch.oy = host.oy + Math.sin(ang) * spread;
+}
+for (let cluster = 0; cluster < 90; cluster += 1) {
+  const family = rand() < 0.34 ? 0 : rand() < 0.67 ? 2 : 1;
+  const host = chartPatches[(rand() * chartPatches.length) | 0];
+  const ang = rand() * Math.PI * 2;
+  const packed = host.svgR * gatherScale * (1.1 + rand() * 0.8);
+  const spread = host.radius * (1.35 + rand() * 1.1);
+  const count = 4 + Math.floor(rand() * 5);
+  for (let n = 0; n < count; n += 1) {
+    const a = rand() * Math.PI * 2;
+    const d = (0.35 + rand() * 0.9) * host.radius;
+    const radius = (0.4 + rand() * 0.7) * sporeWorld;
+    const patch = pushPatch(host.ox, host.oy, radius, family);
+    patch.cx0 = host.cx0 + Math.cos(ang) * packed + Math.cos(a) * d * 0.35;
+    patch.cy0 = host.cy0 + Math.sin(ang) * packed + Math.sin(a) * d * 0.35;
+    patch.ox = host.ox + Math.cos(ang) * spread + Math.cos(a) * d;
+    patch.oy = host.oy + Math.sin(ang) * spread + Math.sin(a) * d;
   }
 }
-for (const patch of patches) {
-  patch.x = patch.ox;
-  patch.y = patch.oy;
 }
+
+let chartPlate = null;
+
+function clipChartSprite(src, patch, neighbors) {
+  const r = patch.svgR + 1;
+  const size = Math.max(4, Math.ceil(r * 2 + 2));
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const originX = patch.svgX - r;
+  const originY = patch.svgY - r;
+  ctx.drawImage(src, originX, originY, size, size, 0, 0, size, size);
+  const image = ctx.getImageData(0, 0, size, size);
+  const data = image.data;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dist = Math.hypot(x - r, y - r);
+      let hide = dist > r;
+      if (!hide) {
+        const px = originX + x;
+        const py = originY + y;
+        for (const other of neighbors) {
+          const otherDist = Math.hypot(px - other.svgX, py - other.svgY);
+          if (otherDist + 1 < dist && otherDist <= other.svgR) {
+            hide = true;
+            break;
+          }
+        }
+      }
+      if (hide) data[(y * size + x) * 4 + 3] = 0;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+function loadChartPlate() {
+  const img = new Image();
+  img.onload = () => {
+    const src = document.createElement("canvas");
+    src.width = SVG_W;
+    src.height = SVG_H;
+    const ctx = src.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, SVG_W, SVG_H);
+    chartPlate = src;
+    const charts = patches.filter((patch) => patch.chart);
+    let index = 0;
+    const bake = () => {
+      const end = Math.min(charts.length, index + 16);
+      for (; index < end; index += 1) {
+        const patch = charts[index];
+        const neighbors = [];
+        for (const other of charts) {
+          if (other === patch) continue;
+          if (Math.hypot(other.svgX - patch.svgX, other.svgY - patch.svgY) < patch.svgR + other.svgR + 8) {
+            neighbors.push(other);
+          }
+        }
+        patch.sprite = clipChartSprite(src, patch, neighbors);
+      }
+      if (index < charts.length) requestAnimationFrame(bake);
+      else paintEntrySpores();
+    };
+    bake();
+  };
+  img.src = "assets/data-spores.svg";
+}
+
+loadChartPlate();
 
 let canvasKey = "";
 function syncCanvases() {
@@ -1639,6 +2014,43 @@ function sporeShift(x, y) {
   return [glassX + pullX / weight, glassY + pullY / weight];
 }
 
+let layerSpread = 0;
+let introPlaying = false;
+let userWantsSpread = false;
+
+function layerPoint(patch, spread) {
+  const t = Math.min(1, Math.max(0, (spread - 0.04) / 0.96));
+  const move = t * t * (3 - 2 * t);
+  return [
+    patch.cx0 + (patch.ox - patch.cx0) * move,
+    patch.cy0 + (patch.oy - patch.cy0) * move,
+  ];
+}
+
+function plateAlpha(spread) {
+  if (!chartPlate) return 0;
+  if (spread <= 0.06) return 1;
+  if (spread >= 0.36) return 0;
+  return 1 - easeInOut((spread - 0.06) / 0.3);
+}
+
+function frameLayer(spread) {
+  const vw = slide.clientWidth || window.innerWidth;
+  const vh = slide.clientHeight || window.innerHeight;
+  const fitZoom = Math.min((vw * VIEW_FILL) / bounds.w, (vh * VIEW_FILL) / bounds.h);
+  const limits = zoomLimits();
+  const close = Math.min(limits.max, fitZoom * 1.55);
+  zoom = close + (fitZoom - close) * spread;
+  const panCloseX = vw / 2 - gatherX * zoom;
+  const panCloseY = vh / 2 - gatherY * zoom;
+  const panFitX = (vw - bounds.w * zoom) / 2 - bounds.x * zoom;
+  const panFitY = (vh - bounds.h * zoom) / 2 - bounds.y * zoom;
+  panX = panCloseX + (panFitX - panCloseX) * spread;
+  panY = panCloseY + (panFitY - panCloseY) * spread;
+  atFit = spread >= 0.999;
+  apply();
+}
+
 function drawSpores() {
   const dpr = syncCanvases();
   const vw = slide.clientWidth;
@@ -1654,41 +2066,62 @@ function drawSpores() {
 
   backCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   backCtx.imageSmoothingEnabled = false;
+  paintBackgroundField(backCtx, vw, vh);
+
+  const plate = plateAlpha(layerSpread);
+  if (plate > 0.02 && chartPlate) {
+    const [shiftX, shiftY] = sporeShift(gatherX, gatherY);
+    const [wx, wy] = fromSvg(0, 0, gatherScale);
+    const sx = panX + (wx + shiftX) * zoom;
+    const sy = panY + (wy + shiftY) * zoom;
+    backCtx.globalAlpha = plate;
+    backCtx.drawImage(chartPlate, sx, sy, SVG_W * gatherScale * zoom, SVG_H * gatherScale * zoom);
+    backCtx.globalAlpha = 1;
+  }
 
   for (const patch of patches) {
-    const [shiftX, shiftY] = sporeShift(patch.ox, patch.oy);
-    const sx = panX + (patch.ox + shiftX) * zoom;
-    const sy = panY + (patch.oy + shiftY) * zoom;
+    const appear = patch.chart ? 1 - plate : 1;
+    if (appear < 0.02) continue;
+    const [wx, wy] = layerPoint(patch, layerSpread);
+    const [shiftX, shiftY] = sporeShift(wx, wy);
+    const sx = panX + (wx + shiftX) * zoom;
+    const sy = panY + (wy + shiftY) * zoom;
     const dw = patch.radius * 2 * zoom;
     const dh = dw * patch.aspect;
     if (sx < -dw || sy < -dh || sx > vw + dw || sy > vh + dh) continue;
+    backCtx.globalAlpha = appear;
+    if (dw < 5) {
+      const ink = patch.family === 0 ? CYAN[2] : patch.family === 1 ? YELLOW[0] : OLIVE[2];
+      const s = Math.max(1, dw * 0.55);
+      backCtx.fillStyle = `rgb(${ink[0]},${ink[1]},${ink[2]})`;
+      backCtx.fillRect(sx - s / 2, sy - s / 2, s, s);
+      continue;
+    }
     backCtx.drawImage(patch.sprite, sx - dw / 2, sy - dh / 2, dw, dh);
   }
+  backCtx.globalAlpha = 1;
 
-  backCtx.globalCompositeOperation = "destination-out";
-  for (const colony of colonies) {
-    const left = panX + (colony.x - colony.layW / 2) * zoom;
-    const top = panY + (colony.y - colony.layH / 2) * zoom;
-    const dw = colony.layW * zoom;
-    const dh = colony.layH * zoom;
-    const rot = colony.spec.rot || 0;
-    if (rot) {
-      backCtx.save();
-      backCtx.translate(left + dw / 2, top + dh / 2);
-      backCtx.rotate((rot * Math.PI) / 180);
-      backCtx.drawImage(
-        colony.img,
-        (-colony.spec.w * zoom) / 2,
-        (-colony.spec.h * zoom) / 2,
-        colony.spec.w * zoom,
-        colony.spec.h * zoom
-      );
-      backCtx.restore();
-    } else {
-      backCtx.drawImage(colony.img, left, top, dw, dh);
+  const labelAlpha = 1 - Math.min(1, Math.max(0, layerSpread / 0.5));
+  if (labelAlpha > 0.04) {
+    backCtx.textAlign = "center";
+    backCtx.textBaseline = "middle";
+    const size = Math.max(13, Math.min(26, 16 * zoom / (Math.min((vw * VIEW_FILL) / bounds.w, (vh * VIEW_FILL) / bounds.h) * 1.55 || 1)));
+    backCtx.font = `700 ${size}px "Cascadia Mono", "Courier New", monospace`;
+    for (const label of COUNTRY_LABELS) {
+      const group = GROUPS[label.role];
+      const [lx, ly] = fromSvg(group.x, group.y, gatherScale);
+      const [shiftX, shiftY] = sporeShift(lx, ly);
+      const text = label.name.toUpperCase();
+      const half = backCtx.measureText(text).width / 2;
+      const sx = Math.min(vw - half - 8, Math.max(half + 8, panX + (lx + shiftX) * zoom));
+      const sy = Math.min(vh - size, Math.max(size, panY + (ly + shiftY) * zoom));
+      backCtx.lineWidth = Math.max(3, size * 0.22);
+      backCtx.strokeStyle = `rgba(192, 236, 237, ${labelAlpha})`;
+      backCtx.strokeText(text, sx, sy);
+      backCtx.fillStyle = `rgba(17, 17, 17, ${labelAlpha})`;
+      backCtx.fillText(text, sx, sy);
     }
   }
-  backCtx.globalCompositeOperation = "source-over";
 }
 
 let lastFrame = 0;
@@ -1698,6 +2131,10 @@ function tick(now) {
   lastFrame = now;
   poseColonies(time, dt);
   stepSpores();
+  if (userWantsSpread && !introPlaying && layerSpread < 1) {
+    layerSpread = Math.min(1, layerSpread + dt * 0.42);
+    applyMouldReveal(Math.min(1, Math.max(0, (layerSpread - 0.2) / 0.55)));
+  }
   drawSpores();
   requestAnimationFrame(tick);
 }
@@ -1715,7 +2152,6 @@ fitWhenReady();
 const entry = document.querySelector("#entry");
 const entryRig = document.querySelector("#entryRig");
 const entryMap = document.querySelector("#entryMap");
-const entrySpores = document.querySelector("#entrySpores");
 const entryDistance = document.querySelector("#entryDistance");
 const entrySkip = document.querySelector("#entrySkip");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1765,72 +2201,115 @@ function buildEntryMap() {
   paintEntrySpores();
 }
 
+function paintEntryDust(ctx, size) {
+  const rng = random(20261206);
+  const familyInk = (family) => (family === 0 ? CYAN : family === 1 ? YELLOW : OLIVE);
+  const dot = (x, y, color, s) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    ctx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
+    ctx.fillRect(x | 0, y | 0, s, s);
+  };
+  for (let i = 0; i < 2400; i += 1) {
+    const family = rng() < 0.34 ? 0 : rng() < 0.67 ? 2 : 1;
+    const color = familyInk(family)[Math.floor(rng() * 5)];
+    const s = rng() < 0.62 ? 1 : rng() < 0.9 ? 2 : 3;
+    dot(rng() * size, rng() * size, color, s);
+  }
+  for (let cluster = 0; cluster < 80; cluster += 1) {
+    const gx = rng() * size;
+    const gy = rng() * size;
+    const family = rng() < 0.34 ? 0 : rng() < 0.67 ? 2 : 1;
+    const color = familyInk(family)[Math.floor(rng() * 5)];
+    const count = 5 + Math.floor(rng() * 8);
+    for (let n = 0; n < count; n += 1) {
+      const a = rng() * Math.PI * 2;
+      const d = Math.sqrt(rng()) * (4 + rng() * 14);
+      dot(gx + Math.cos(a) * d, gy + Math.sin(a) * d, color, 1 + (rng() < 0.4 ? 1 : 0));
+    }
+  }
+}
+
+const dustTile = document.createElement("canvas");
+dustTile.width = 256;
+dustTile.height = 256;
+{
+  const ctx = dustTile.getContext("2d");
+  const rng = random(20261208);
+  const familyInk = (family) => (family === 0 ? CYAN : family === 1 ? YELLOW : OLIVE);
+  for (let i = 0; i < 1500; i += 1) {
+    const family = rng() < 0.34 ? 0 : rng() < 0.67 ? 2 : 1;
+    const color = familyInk(family)[Math.floor(rng() * 5)];
+    ctx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
+    const s = rng() < 0.7 ? 1 : rng() < 0.92 ? 2 : 3;
+    ctx.fillRect((rng() * 256) | 0, (rng() * 256) | 0, s, s);
+  }
+  for (let cluster = 0; cluster < 46; cluster += 1) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    const family = rng() < 0.34 ? 0 : rng() < 0.67 ? 2 : 1;
+    const color = familyInk(family)[Math.floor(rng() * 5)];
+    ctx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
+    const count = 5 + Math.floor(rng() * 7);
+    for (let n = 0; n < count; n += 1) {
+      const a = rng() * Math.PI * 2;
+      const d = Math.sqrt(rng()) * (3 + rng() * 11);
+      ctx.fillRect((gx + Math.cos(a) * d) | 0, (gy + Math.sin(a) * d) | 0, 1 + (rng() < 0.35 ? 1 : 0), 1);
+    }
+  }
+}
+
+function paintBackgroundField(ctx, vw, vh) {
+  const size = dustTile.width;
+  const ox = ((panX % size) + size) % size;
+  const oy = ((panY % size) + size) % size;
+  ctx.globalAlpha = 1;
+  for (let y = -size + oy; y < vh; y += size) {
+    for (let x = -size + ox; x < vw; x += size) {
+      ctx.drawImage(dustTile, x, y);
+    }
+  }
+}
+
 function paintEntrySpores() {
-  if (!entrySpores) return;
+  const canvas = document.querySelector("#entrySpores");
+  if (!canvas || !canvas.isConnected) return;
   const size = 1024;
-  entrySpores.width = size;
-  entrySpores.height = size;
-  const ctx = entrySpores.getContext("2d");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, size, size);
   ctx.imageSmoothingEnabled = false;
 
-  const pad = 0.08;
-  const mapFrac = 1;
-  const spanW = bounds.w || 1;
-  const spanH = bounds.h || 1;
-  const usable = mapFrac * (1 - pad * 2);
-  const cx = size / 2;
-  const cy = size / 2;
-  const limit = (size * 0.49) ** 2;
+  if (chartPlate) {
+    const plateFit = Math.min((size * 0.84) / SVG_W, (size * 0.84) / SVG_H);
+    const dw = SVG_W * plateFit;
+    const dh = SVG_H * plateFit;
+    ctx.drawImage(chartPlate, (size - dw) / 2, (size - dh) / 2, dw, dh);
+    paintEntryDust(ctx, size);
+    return;
+  }
 
-  const toCanvas = (wx, wy) => ({
-    x: (pad + ((wx - bounds.x) / spanW) * (1 - pad * 2)) * size,
-    y: (pad + ((wy - bounds.y) / spanH) * (1 - pad * 2)) * size,
-  });
+  if (!chartCircles.length) {
+    paintEntryDust(ctx, size);
+    return;
+  }
 
-  const drawSporeAt = (patch, x, y, dw) => {
-    const dx = x - cx;
-    const dy = y - cy;
-    if (dx * dx + dy * dy > limit) return;
-    const dh = dw * patch.aspect;
-    ctx.drawImage(patch.sprite, x - dw / 2, y - dh / 2, dw, dh);
-  };
-
+  const minX = Math.min(...chartCircles.map((circle) => circle.x - circle.r));
+  const minY = Math.min(...chartCircles.map((circle) => circle.y - circle.r));
+  const maxX = Math.max(...chartCircles.map((circle) => circle.x + circle.r));
+  const maxY = Math.max(...chartCircles.map((circle) => circle.y + circle.r));
+  const fit = Math.min((size * 0.84) / Math.max(1, maxX - minX), (size * 0.84) / Math.max(1, maxY - minY));
+  const ox = size / 2 - ((minX + maxX) / 2) * fit;
+  const oy = size / 2 - ((minY + maxY) / 2) * fit;
   for (const patch of patches) {
-    const point = toCanvas(patch.ox, patch.oy);
-    const dw = Math.max(1.4, (patch.radius * 2 / spanW) * usable * size);
-    drawSporeAt(patch, point.x, point.y, dw);
+    if (!patch.chart) continue;
+    const x = ox + patch.svgX * fit;
+    const y = oy + patch.svgY * fit;
+    const dw = patch.svgR * 2 * fit;
+    ctx.drawImage(patch.sprite, x - dw / 2, y - dw / 2, dw, dw);
   }
-
-  for (let i = 0; i < 420; i += 1) {
-    const patch = patches[i % patches.length];
-    const ang = rand() * Math.PI * 2;
-    const rad = Math.sqrt(rand()) * size * 0.48;
-    drawSporeAt(patch, cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, Math.max(1.6, 4 + rand() * 18));
-  }
-
-  ctx.globalCompositeOperation = "destination-out";
-  for (const colony of colonies) {
-    const leftTop = toCanvas(colony.homeX - colony.layW / 2, colony.homeY - colony.layH / 2);
-    const width = (colony.layW / spanW) * usable * size;
-    const height = (colony.layH / spanH) * usable * size;
-    if (colony.img.complete && colony.img.naturalWidth) {
-      const rot = colony.spec.rot || 0;
-      if (rot) {
-        ctx.save();
-        ctx.translate(leftTop.x + width / 2, leftTop.y + height / 2);
-        ctx.rotate((rot * Math.PI) / 180);
-        const iw = (colony.spec.w / spanW) * usable * size;
-        const ih = (colony.spec.h / spanH) * usable * size;
-        ctx.drawImage(colony.img, -iw / 2, -ih / 2, iw, ih);
-        ctx.restore();
-      } else {
-        ctx.drawImage(colony.img, leftTop.x, leftTop.y, width, height);
-      }
-    }
-  }
-  ctx.globalCompositeOperation = "source-over";
+  paintEntryDust(ctx, size);
 }
 
 function paintEntry(progress) {
@@ -1854,6 +2333,24 @@ function paintEntry(progress) {
   if (shadow) shadow.style.opacity = String(Math.max(0.15, 0.9 - approach * 0.45 - dissolve));
 }
 
+function applyMouldReveal(value) {
+  for (const colony of colonies) colony.el.style.opacity = value.toFixed(3);
+}
+
+function startLayerIntro() {
+  if (reduceMotion) {
+    layerSpread = 1;
+    applyMouldReveal(1);
+    fit();
+    return;
+  }
+  layerSpread = 0;
+  userWantsSpread = false;
+  introPlaying = false;
+  applyMouldReveal(0);
+  frameLayer(0);
+}
+
 function finishEntry() {
   if (entryDone) return;
   entryDone = true;
@@ -1862,11 +2359,11 @@ function finishEntry() {
   document.body.classList.remove("is-entering");
   document.body.classList.add("is-live");
   slide.classList.add("is-ready");
+  startLayerIntro();
   if (entry) {
     entry.classList.add("is-done");
     entry.setAttribute("aria-hidden", "true");
   }
-  fit();
   setTimeout(hideHint, 7000);
   setTimeout(() => {
     if (entry && entry.parentNode) entry.remove();

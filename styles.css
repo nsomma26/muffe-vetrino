@@ -14,7 +14,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: #fff;
+  background: #ffffff;
   color: var(--ink);
   font-family: "Cascadia Mono", "Courier New", ui-monospace, monospace;
 }
@@ -27,7 +27,7 @@ body {
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  background: #0e1210;
+  background: #ffffff;
 }
 
 body.is-entering {
@@ -45,7 +45,7 @@ body.is-entering .timeline {
 }
 
 body.is-live {
-  background: #fff;
+  background: #c0eced;
 }
 
 body.is-live #slide,
@@ -75,7 +75,7 @@ body.is-dragging #slide {
   width: 100%;
   height: 100dvh;
   overflow: visible;
-  background: #fff;
+  background: #c0eced;
   cursor: grab;
   touch-action: none;
   perspective: 1700px;
@@ -90,6 +90,8 @@ body.is-dragging #slide {
   height: 100%;
   pointer-events: none;
   opacity: 0;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
 }
 
 #spores-back {
@@ -137,7 +139,7 @@ body.is-dragging #slide {
 .entry-void {
   position: absolute;
   inset: 0;
-  background: #fff;
+  background: #ffffff;
 }
 
 .entry-mark,
@@ -212,7 +214,7 @@ body.is-dragging #slide {
   inset: 6%;
   border-radius: 50%;
   overflow: hidden;
-  background: #f4f7f4;
+  background: #c0eced;
   box-shadow:
     0 0 0 1px rgba(28, 31, 28, 0.08),
     0 22px 48px rgba(40, 52, 40, 0.12);
@@ -254,8 +256,8 @@ body.is-dragging #slide {
   z-index: 2;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.55), transparent 40%),
-    radial-gradient(circle at 70% 68%, rgba(210, 222, 214, 0.16), transparent 46%);
+    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.22), transparent 42%),
+    radial-gradient(circle at 70% 68%, rgba(150, 206, 208, 0.16), transparent 48%);
   pointer-events: none;
 }
 
@@ -361,6 +363,7 @@ body.is-dragging #slide {
   -webkit-user-drag: none;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
+  opacity: 0.74;
 }
 
 .label {
@@ -368,7 +371,7 @@ body.is-dragging #slide {
   z-index: 2;
   box-sizing: border-box;
   width: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 180 / 161;
   background: transparent;
   color: #111;
   padding: 0;
@@ -378,7 +381,8 @@ body.is-dragging #slide {
   opacity: 0;
   pointer-events: none;
   cursor: default;
-  overflow: visible;
+  overflow: hidden;
+  border-radius: 8px;
   container-type: inline-size;
   box-shadow: none;
   border: 0;
@@ -395,6 +399,7 @@ body.is-dragging #slide {
   background: transparent;
   box-shadow: none;
   overflow: visible;
+  border-radius: 0;
 }
 
 .label-photo {
@@ -404,30 +409,30 @@ body.is-dragging #slide {
   object-fit: cover;
   object-position: center;
   background: transparent;
+  border-radius: 8px;
 }
 
 .label-sheet {
   position: absolute;
   inset: 0;
   z-index: 4;
-  display: flex;
+  display: none;
   align-items: stretch;
   justify-content: stretch;
   background: transparent;
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
   overflow: visible;
-  transition: opacity 0.22s ease;
+  border: 0;
+  box-shadow: none;
 }
 
 .label.is-sheet .label-sheet {
-  opacity: 1;
-  visibility: visible;
+  display: flex;
   pointer-events: auto;
 }
 
 .label.is-sheet .label-photo {
+  display: none;
   visibility: hidden;
   pointer-events: none;
 }
@@ -437,8 +442,10 @@ body.is-dragging #slide {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  object-position: top left;
+  object-position: center;
   background: transparent;
+  border: 0;
+  box-shadow: none;
   image-rendering: auto;
 }
 
@@ -522,8 +529,8 @@ body.is-dragging #slide {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   text-shadow:
-    0 0 8px #fff,
-    0 0 8px #fff;
+    0 0 8px #c0eced,
+    0 0 8px #c0eced;
 }
 
 .mark {
